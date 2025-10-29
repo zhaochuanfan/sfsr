@@ -1,0 +1,45 @@
+variable    rnd equal round(random(1,999999,${RANDOM}))
+units       real
+atom_style  molecular
+boundary    p p f
+pair_style  table linear 85001
+
+read_data   init.data
+mass *      10
+pair_coeff  * * ../potential_db.txt FF 85
+
+neigh_modify every 1 delay 0 check yes exclude molecule/intra all
+timestep    40
+
+variable    T  equal 290
+variable    Nf equal 1000
+variable    Ne equal 10
+variable    Nr equal ${Nf}/${Ne}
+
+variable    dt equal dt
+variable    Tdamp_NVT equal 100*${dt}
+variable    Tdamp_Langevin equal 1000*${dt}
+
+compute     T all temp
+fix         TempAve all ave/time ${Ne} ${Nr} ${Nf} c_T 
+
+variable    P equal press
+fix         PressAve all ave/time ${Ne} ${Nr} ${Nf} v_P
+
+variable    PE equal pe
+fix         PEAve all ave/time ${Ne} ${Nr} ${Nf} v_PE
+
+fix         1 all rigid/nve molecule langevin  ${T} ${T} ${Tdamp_Langevin} ${rnd} 
+#fix 1 all rigid/nvt molecule temp ${T} ${T} ${Tdamp_NVT} 
+
+fix         wallzhi all wall/harmonic zhi EDGE 1000.0 0.0 20.0  units box 
+fix         wallzlo all wall/harmonic zlo EDGE 1000.0 0.0 20.0 units box 
+
+dump        1 all custom 5000000 all.lammpstrj id mol type x y z
+
+thermo      50000
+thermo_style custom step temp f_TempAve press f_PressAve pe f_PEAve cpuremain
+restart     10000000 restart.*
+run         1000000000
+write_data  final.data nocoeff
+

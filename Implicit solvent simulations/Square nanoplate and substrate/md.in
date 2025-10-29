@@ -1,0 +1,34 @@
+# Defines the style of atoms, units and boundary conditions.
+  atom_style        molecular
+  units             real
+  boundary          p p p
+  pair_style table linear 55001
+
+# Read atoms positions, velocities and box parameters.  
+
+read_data sq20-r4.data
+
+group Bottom molecule 1
+group Top molecule 2
+
+# Define interatomic potential.
+mass   *   100
+pair_coeff  * * ../potential.txt FF 55.0
+neigh_modify every 1 delay 0 check yes exclude molecule/intra all
+timestep 50
+
+compute zminBottom Bottom property/atom z
+compute zminB Bottom reduce min c_zminBottom
+
+compute zminTop Top property/atom z
+compute zminT Top reduce min c_zminTop
+
+variable L equal c_zminT-c_zminB
+
+fix move Top move linear 0 0 0.005  units box
+
+dump 1 all custom 1 sq20-r4.lammpstrj id mol type x y z
+
+thermo  1
+thermo_style custom step v_L pe 
+run 200
